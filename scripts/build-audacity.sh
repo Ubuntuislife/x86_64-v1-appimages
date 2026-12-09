@@ -128,7 +128,6 @@ cmake -S "${WORK_DIR}/audacity" -B "${BUILD_DIR}" -G Ninja \
     -Daudacity_has_sentry_reporting=Off \
     -Daudacity_has_vst3=Off \
     -Daudacity_lib_preference=system \
-    -Daudacity_obey_system_dependencies=On \
     -DwxWidgets_ROOT_DIR="${PREFIX_DIR}" \
     -DwxWidgets_CONFIG_EXECUTABLE="${PREFIX_DIR}/bin/wx-config"
 echo "::endgroup::"
