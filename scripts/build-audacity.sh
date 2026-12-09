@@ -38,6 +38,7 @@ DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
     libflac-dev libogg-dev libvorbis-dev libopus-dev libopusfile-dev \
     libmp3lame-dev libmpg123-dev libid3tag0-dev libmad0-dev libtwolame-dev \
     libsoundtouch-dev libsoxr-dev vamp-plugin-sdk libportsmf-dev \
+    rapidjson-dev libwavpack-dev \
     lv2-dev liblilv-dev libsuil-dev libserd-dev libsord-dev libsratom-dev \
     libsqlite3-dev libexpat1-dev uuid-dev zlib1g-dev liblzma-dev \
     libjpeg-dev libpng-dev libtiff-dev \
@@ -125,6 +126,7 @@ cmake -S "${WORK_DIR}/audacity" -B "${BUILD_DIR}" -G Ninja \
     -Daudacity_has_crashreports=Off \
     -Daudacity_has_updates_check=Off \
     -Daudacity_has_sentry_reporting=Off \
+    -Daudacity_has_vst3=Off \
     -Daudacity_lib_preference=system \
     -Daudacity_obey_system_dependencies=On \
     -DwxWidgets_ROOT_DIR="${PREFIX_DIR}" \
