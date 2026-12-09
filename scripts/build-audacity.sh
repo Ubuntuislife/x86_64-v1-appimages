@@ -1,0 +1,152 @@
+#!/usr/bin/env bash
+# scripts/build-audacity.sh
+# Compilation et empaquetage d'Audacity en AppImage x86-64-v1 stricte.
+# Conforme à AGENTS.md : drapeaux v1, -j2, paquets système Ubuntu 22.04,
+# audit verify-v1.sh avant empaquetage.
+#
+# Usage : ./scripts/build-audacity.sh
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+
+# shellcheck source=scripts/common-env.sh
+source "${SCRIPT_DIR}/common-env.sh"
+
+WORK_DIR="/tmp/work"
+APPDIR="${WORK_DIR}/AppDir"
+BUILD_DIR="${WORK_DIR}/build"
+PREFIX_DIR="${WORK_DIR}/prefix"
+DIST_DIR="${REPO_ROOT}/dist"
+
+echo "::group::0. Préparation du runner"
+free_disk_space
+setup_appimage_tools
+rm -rf "${WORK_DIR}"
+mkdir -p "${WORK_DIR}" "${DIST_DIR}"
+echo "::endgroup::"
+
+echo "::group::1. Dépendances système (Ubuntu 22.04, paquets apt uniquement)"
+sudo apt-get update
+DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
+    build-essential cmake ninja-build git wget pkg-config file binutils python3 \
+    libgtk-3-dev libglib2.0-dev libgdk-pixbuf-2.0-dev libpango1.0-dev libcairo2-dev \
+    libx11-dev libxext-dev libxfixes-dev libxrender-dev libxi-dev libxrandr-dev \
+    libxcursor-dev libxinerama-dev \
+    libasound2-dev libjack-jackd2-dev libpulse-dev portaudio19-dev libportmidi-dev \
+    libflac-dev libogg-dev libvorbis-dev libopus-dev libopusfile-dev \
+    libmp3lame-dev libmpg123-dev libid3tag0-dev libmad0-dev libtwolame-dev \
+    libsoundtouch-dev libsoxr-dev libvamp-plugin-sdk-dev libportsmf-dev \
+    lv2-dev liblilv-dev libsuil-dev libserd-dev libsord-dev libsratom-dev \
+    libsqlite3-dev libexpat1-dev uuid-dev zlib1g-dev liblzma-dev \
+    libjpeg-dev libpng-dev libtiff-dev \
+    libavcodec-dev libavformat-dev libavutil-dev libavdevice-dev \
+    libswscale-dev libswresample-dev
+echo "::endgroup::"
+
+echo "::group::2. wxWidgets 3.2 GTK3 depuis les sources"
+# Ubuntu 22.04 ne fournit que wx 3.0.5, trop ancien pour Audacity 3.x
+# (règle 3 d'AGENTS.md : compilation locale avec les drapeaux v1).
+WX_VERSION="3.2.8"
+cd "${WORK_DIR}"
+wget -q "https://github.com/wxWidgets/wxWidgets/releases/download/v${WX_VERSION}/wxWidgets-${WX_VERSION}.tar.bz2"
+tar -xjf "wxWidgets-${WX_VERSION}.tar.bz2"
+cd "wxWidgets-${WX_VERSION}"
+./configure --prefix="${PREFIX_DIR}" \
+    --with-gtk=3 \
+    --disable-sdl2 \
+    --disable-webview \
+    --without-opengl \
+    --disable-mediactrl \
+    --with-libnotify=no
+make -j"${JOBS}"
+make install
+echo "::endgroup::"
+
+echo "::group::3. libsndfile 1.2 depuis les sources"
+# Le paquet jammy (1.0.31) n'embarque pas le support Opus ; on fournit 1.2.x.
+SNDFILE_VERSION="1.2.2"
+cd "${WORK_DIR}"
+wget -q "https://github.com/libsndfile/libsndfile/releases/download/${SNDFILE_VERSION}/libsndfile-${SNDFILE_VERSION}.tar.bz2"
+tar -xjf "libsndfile-${SNDFILE_VERSION}.tar.bz2"
+cmake -S "libsndfile-${SNDFILE_VERSION}" -B "libsndfile-${SNDFILE_VERSION}/build" \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="${CFLAGS}" \
+    -DCMAKE_INSTALL_PREFIX="${PREFIX_DIR}" \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DBUILD_SHARED_LIBS=On \
+    -DBUILD_PROGRAMS=Off \
+    -DBUILD_EXAMPLES=Off \
+    -DENABLE_MPEG=On \
+    -DBUILD_TESTING=Off
+cmake --build "libsndfile-${SNDFILE_VERSION}/build" -j"${JOBS}"
+cmake --install "libsndfile-${SNDFILE_VERSION}/build"
+echo "::endgroup::"
+
+echo "::group::4. Dernière release stable d'Audacity"
+TAG="$(wget -qO- "https://api.github.com/repos/audacity/audacity/releases/latest" \
+    | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')"
+echo "Tag détecté : ${TAG}"
+cd "${WORK_DIR}"
+git clone --depth 1 --branch "${TAG}" --recurse-submodules --shallow-submodules \
+    "https://github.com/audacity/audacity.git" "${WORK_DIR}/audacity"
+echo "::endgroup::"
+
+echo "::group::5. Configuration CMake (x86-64-v1)"
+export PATH="${PREFIX_DIR}/bin:${PATH}"
+export PKG_CONFIG_PATH="${PREFIX_DIR}/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+export LD_LIBRARY_PATH="${PREFIX_DIR}/lib:${LD_LIBRARY_PATH:-}"
+
+cmake -S "${WORK_DIR}/audacity" -B "${BUILD_DIR}" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="${CFLAGS}" \
+    -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
+    -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
+    -DCMAKE_INSTALL_PREFIX="${APPDIR}/usr" \
+    -DCMAKE_PREFIX_PATH="${PREFIX_DIR}" \
+    -Daudacity_conan_enabled=Off \
+    -Daudacity_use_ffmpeg=loaded \
+    -Daudacity_has_networking=Off \
+    -Daudacity_has_crashreports=Off \
+    -Daudacity_has_updates_check=Off \
+    -Daudacity_has_sentry_reporting=Off \
+    -Daudacity_lib_preference=system \
+    -Daudacity_use_portaudio=system \
+    -DwxWidgets_ROOT_DIR="${PREFIX_DIR}" \
+    -DwxWidgets_CONFIG_EXECUTABLE="${PREFIX_DIR}/bin/wx-config"
+echo "::endgroup::"
+
+echo "::group::6. Compilation (-j ${JOBS})"
+cmake --build "${BUILD_DIR}" -j"${JOBS}"
+cmake --install "${BUILD_DIR}"
+echo "::endgroup::"
+
+echo "::group::7. Audit x86-64-v1 de l'AppDir (obligatoire avant empaquetage)"
+"${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
+echo "::endgroup::"
+
+echo "::group::8. Empaquetage AppImage avec linuxdeploy"
+DESKTOP_FILE="$(find "${APPDIR}/usr/share/applications" -name '*.desktop' | head -n1)"
+ICON_FILE="$(find "${APPDIR}/usr/share/icons" -name 'audacity*.png' | sort -V | tail -n1)"
+echo "Desktop : ${DESKTOP_FILE}"
+echo "Icône   : ${ICON_FILE}"
+export VERSION="${TAG#Audacity-}"
+(
+    cd "${DIST_DIR}" && \
+    APPIMAGE_EXTRACT_AND_RUN=1 \
+    LD_LIBRARY_PATH="${PREFIX_DIR}/lib:${LD_LIBRARY_PATH:-}" \
+    "${LINUXDEPLOY}" \
+        --appdir "${APPDIR}" \
+        -d "${DESKTOP_FILE}" \
+        -i "${ICON_FILE}" \
+        --output appimage
+)
+echo "::endgroup::"
+
+echo "::group::9. Audit final (bibliothèques bundlées incluses)"
+"${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
+echo "::endgroup::"
+
+echo "AppImage générée :"
+ls -lh "${DIST_DIR}"/*.AppImage
