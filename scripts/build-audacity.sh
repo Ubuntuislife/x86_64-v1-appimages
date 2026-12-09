@@ -35,7 +35,7 @@ DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
     libx11-dev libxext-dev libxfixes-dev libxrender-dev libxi-dev libxrandr-dev \
     libxcursor-dev libxinerama-dev \
     libasound2-dev libjack-jackd2-dev libpulse-dev portaudio19-dev libportmidi-dev \
-    libflac-dev libogg-dev libvorbis-dev libopus-dev libopusfile-dev \
+    libflac-dev libflac++-dev libogg-dev libvorbis-dev libopus-dev libopusfile-dev \
     libmp3lame-dev libmpg123-dev libid3tag0-dev libmad0-dev libtwolame-dev \
     libsoundtouch-dev libsoxr-dev vamp-plugin-sdk libportsmf-dev \
     rapidjson-dev libwavpack-dev \
@@ -143,7 +143,8 @@ echo "::endgroup::"
 
 echo "::group::8. Empaquetage AppImage avec linuxdeploy"
 DESKTOP_FILE="$(find "${APPDIR}/usr/share/applications" -name '*.desktop' | head -n1)"
-ICON_FILE="$(find "${APPDIR}/usr/share/icons" -name 'audacity*.png' | sort -V | tail -n1)"
+ICON_FILE="$(find "${APPDIR}/usr/share/icons" -name 'audacity*.svg' | head -n1)"
+[ -z "${ICON_FILE}" ] && ICON_FILE="$(find "${APPDIR}/usr/share/icons" -name 'audacity*.png' | sort -V | tail -n1)"
 echo "Desktop : ${DESKTOP_FILE}"
 echo "Icône   : ${ICON_FILE}"
 export VERSION="${TAG#Audacity-}"
