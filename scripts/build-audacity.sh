@@ -37,7 +37,7 @@ DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
     libasound2-dev libjack-jackd2-dev libpulse-dev portaudio19-dev libportmidi-dev \
     libflac-dev libogg-dev libvorbis-dev libopus-dev libopusfile-dev \
     libmp3lame-dev libmpg123-dev libid3tag0-dev libmad0-dev libtwolame-dev \
-    libsoundtouch-dev libsoxr-dev libvamp-plugin-sdk-dev libportsmf-dev \
+    libsoundtouch-dev libsoxr-dev vamp-plugin-sdk libportsmf-dev \
     lv2-dev liblilv-dev libsuil-dev libserd-dev libsord-dev libsratom-dev \
     libsqlite3-dev libexpat1-dev uuid-dev zlib1g-dev liblzma-dev \
     libjpeg-dev libpng-dev libtiff-dev \
