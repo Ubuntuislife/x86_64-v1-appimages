@@ -1,0 +1,73 @@
+# Règles du dépôt — AppImages x86-64-v1 strict
+
+Ce dépôt produit des AppImages compatibles avec les processeurs x86-64-v1 uniquement.
+Machine de référence : Intel Core 2 Duo P7450 (SSSE3 et SSE4.1 supportés ;
+SSE4.2, POPCNT, AVX, AVX2 **interdits**).
+
+## 1. Drapeaux de compilation obligatoires
+
+Toute compilation (C, C++, CMake, Meson, configure, cargo, etc.) doit utiliser :
+
+```
+-O2 -pipe -march=x86-64 -msse4.1 -mno-sse4.2 -mno-popcnt -mno-avx -mno-avx2
+```
+
+- `-march=x86-64` : ligne de base générique x86-64 (v1), jamais `x86-64-v2` ni `native`.
+- `-msse4.1` : autorisé (le P7450 le supporte).
+- `-mno-sse4.2 -mno-popcnt -mno-avx -mno-avx2` : interdictions explicites,
+  à réappliquer même si une dépendance réactive ces extensions.
+- Ne jamais utiliser `-march=native`, `-mtune=native` sur un runner, ni
+  `-march=x86-64-v2`/`-march=x86-64-v3`.
+- Pour CMake, repasser les drapeaux via `CMAKE_C_FLAGS` / `CMAKE_CXX_FLAGS`
+  (voir `scripts/common-env.sh`), pas seulement via l'environnement.
+- Pour Meson : `-Dc_args=... -Dcpp_args=... -Dc_link_args=... -Dcpp_link_args=...`.
+
+## 2. Parallélisme limité à -j2
+
+Les runners GitHub Actions ont une RAM limitée : toute compilation doit être
+lancée avec `-j2` (`make -j2`, `cmake --build build -j2`, `ninja -j2`,
+`meson compile -j2`, `cargo build -j 2`). Ne jamais utiliser `$(nproc)`.
+Avant une compilation lourde, appeler `free_disk_space()` (voir
+`scripts/common-env.sh`) pour libérer l'espace disque du runner.
+
+## 3. Priorité aux paquets système Ubuntu 22.04
+
+- Privilégier les paquets `apt` de Ubuntu 22.04 (jamals) : `build-essential`,
+  `cmake`, `ninja-build`, `qtbase5-dev`, etc.
+- **Interdire** les binaires tiers précompilés susceptibles d'être compilés en
+  x86-64-v2/v3 : Conan (désactiver si présent), Conda/Mamba, wheels Python v2,
+  binaires statiques téléchargés depuis des releases GitHub.
+- Si une bibliothèque n'existe pas en paquet système, la compiler depuis les
+  sources avec les drapeaux de la section 1, dans le runner, avec `-j2`.
+- Toute dépendance téléchargée doit être auditée avec `scripts/verify-v1.sh`
+  sur ses binaires ELF avant empaquetage.
+
+## 4. Audit systématique de l'AppDir avant empaquetage
+
+Avant tout appel à `linuxdeploy` / `appimagetool` :
+
+1. Construire l'`AppDir` complet (binaires, bibliothèques, ressources, `.desktop`,
+   icônes, `AppRun`).
+2. Lancer `scripts/verify-v1.sh <AppDir>` : le script parcourt tous les ELF
+   64-bit avec `objdump -d` et échoue (exit 1) au moindre jeu d'instructions
+   interdit (SSE4.2, POPCNT, AVX/AVX2, AES-NI, SHA-NI, FMA…).
+3. L'empaquetage n'est autorisé que si `verify-v1.sh` retourne 0.
+   Une AppImage qui échoue l'audit ne doit jamais être publiée.
+
+## 5. Outils d'empaquetage
+
+- Utiliser `setup_appimage_tools()` de `scripts/common-env.sh` pour récupérer
+  `linuxdeploy`, `linuxdeploy-plugin-qt` et `appimagetool` dans `$HOME/tools`,
+  toujours avec `APPIMAGE_EXTRACT_AND_RUN=1` (les AppImage ne se montent pas
+  sur les runners).
+- `LD_LIBRARY_PATH` et `PATH` doivent pointer vers les outils extraits.
+
+## 6. Checklist d'une nouvelle recette
+
+- [ ] `source scripts/common-env.sh` en début de job/étape
+- [ ] `free_disk_space()` exécutée avant la compilation
+- [ ] Drapeaux de la section 1 appliqués à tous les sous-projets
+- [ ] Build avec `-j2` (`$JOBS`)
+- [ ] Dépendances : paquets `apt` Ubuntu 22.04 uniquement (pas de Conan/Conda/wheels)
+- [ ] `scripts/verify-v1.sh <AppDir>` passe (exit 0) avant `appimagetool`
+- [ ] Artefact testé si possible avec `qemu`/`sde` ou sur machine v1 réelle
