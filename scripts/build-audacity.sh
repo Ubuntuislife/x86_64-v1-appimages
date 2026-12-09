@@ -55,7 +55,7 @@ tar -xjf "wxWidgets-${WX_VERSION}.tar.bz2"
 cd "wxWidgets-${WX_VERSION}"
 ./configure --prefix="${PREFIX_DIR}" \
     --with-gtk=3 \
-    --disable-sdl2 \
+    --without-sdl \
     --disable-webview \
     --without-opengl \
     --disable-mediactrl \
@@ -68,8 +68,8 @@ echo "::group::3. libsndfile 1.2 depuis les sources"
 # Le paquet jammy (1.0.31) n'embarque pas le support Opus ; on fournit 1.2.x.
 SNDFILE_VERSION="1.2.2"
 cd "${WORK_DIR}"
-wget -q "https://github.com/libsndfile/libsndfile/releases/download/${SNDFILE_VERSION}/libsndfile-${SNDFILE_VERSION}.tar.bz2"
-tar -xjf "libsndfile-${SNDFILE_VERSION}.tar.bz2"
+wget -q "https://github.com/libsndfile/libsndfile/releases/download/${SNDFILE_VERSION}/libsndfile-${SNDFILE_VERSION}.tar.xz"
+tar -xJf "libsndfile-${SNDFILE_VERSION}.tar.xz"
 cmake -S "libsndfile-${SNDFILE_VERSION}" -B "libsndfile-${SNDFILE_VERSION}/build" \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="${CFLAGS}" \
@@ -84,9 +84,23 @@ cmake --build "libsndfile-${SNDFILE_VERSION}/build" -j"${JOBS}"
 cmake --install "libsndfile-${SNDFILE_VERSION}/build"
 echo "::endgroup::"
 
-echo "::group::4. Dernière release stable d'Audacity"
-TAG="$(wget -qO- "https://api.github.com/repos/audacity/audacity/releases/latest" \
-    | python3 -c 'import json, sys; print(json.load(sys.stdin)["tag_name"])')"
+echo "::group::4. Dernière release stable 3.x d'Audacity"
+# La pipeline est basée sur wxWidgets : elle cible la dernière release stable
+# de la branche 3.x. Audacity 4.x (réécriture Qt 6.10) n'est pas compilable
+# sur ubuntu-22.04 dans le budget -j2 / 350 min (Qt 6.10 absent d'apt jammy).
+TAG="$(wget -qO- "https://api.github.com/repos/audacity/audacity/releases?per_page=100" \
+    | python3 -c '
+import json, re, sys
+releases = json.load(sys.stdin)
+for r in releases:
+    if r["prerelease"] or r["draft"]:
+        continue
+    if re.fullmatch(r"Audacity-3\.[0-9]+\.[0-9]+", r["tag_name"]):
+        print(r["tag_name"])
+        break
+else:
+    sys.exit(1)
+')"
 echo "Tag détecté : ${TAG}"
 cd "${WORK_DIR}"
 git clone --depth 1 --branch "${TAG}" --recurse-submodules --shallow-submodules \
@@ -112,7 +126,7 @@ cmake -S "${WORK_DIR}/audacity" -B "${BUILD_DIR}" -G Ninja \
     -Daudacity_has_updates_check=Off \
     -Daudacity_has_sentry_reporting=Off \
     -Daudacity_lib_preference=system \
-    -Daudacity_use_portaudio=system \
+    -Daudacity_obey_system_dependencies=On \
     -DwxWidgets_ROOT_DIR="${PREFIX_DIR}" \
     -DwxWidgets_CONFIG_EXECUTABLE="${PREFIX_DIR}/bin/wx-config"
 echo "::endgroup::"

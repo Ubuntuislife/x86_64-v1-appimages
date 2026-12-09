@@ -46,7 +46,11 @@ while IFS= read -r -d '' elf; do
     esac
 
     checked=$((checked + 1))
-    hits=$(objdump -d "${elf}" 2>/dev/null | grep -E "^[[:space:]]*[0-9a-f]+:.*\b(${FORBIDDEN})" || true)
+    # Ne conserver que la colonne mnemonique : retirer les annotations de
+    # symboles <crc32@plt> (fonction zlib, legitime) et les commentaires #.
+    hits=$(objdump -d "${elf}" 2>/dev/null \
+        | sed -e 's/<[^>]*>//g' -e 's/#.*$//' \
+        | grep -E "^[[:space:]]*[0-9a-f]+:[[:space:]]*([0-9a-f]{2} )+[[:space:]]*\b(${FORBIDDEN})" || true)
     if [ -n "${hits}" ]; then
         failures=$((failures + 1))
         echo "ÉCHEC : ${elf} contient des instructions interdites x86-64-v1 :"
