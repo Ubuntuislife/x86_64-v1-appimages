@@ -25,7 +25,8 @@ WORK_DIR="/tmp/work"
 APPDIR="${WORK_DIR}/AppDir"
 BUILD_DIR="${WORK_DIR}/build"
 DIST_DIR="${REPO_ROOT}/dist"
-QT_DIR="${HOME}/Qt/6.11.2/gcc_64"
+QT_DIR="${HOME}/Qt/6.11.2/linux_gcc_64"
+QT_ARCH="linux_gcc_64"
 QT_VERSION="6.11.2"
 
 echo "::group::0. Préparation du runner"
@@ -76,7 +77,7 @@ echo "::endgroup::"
 
 echo "::group::3. Qt ${QT_VERSION} via aqtinstall (binaires officiels, modules requis par muse)"
 python3 -m pip install --user --quiet aqtinstall
-python3 -m aqt install-qt linux desktop "${QT_VERSION}" gcc_64 \
+python3 -m aqt install-qt linux desktop "${QT_VERSION}" "${QT_ARCH}" \
     -O "${HOME}/Qt" \
     -m qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d
 export PATH="${QT_DIR}/bin:${PATH}"
@@ -157,25 +158,31 @@ export VERSION="${TAG#Audacity-}"
         -d "${DESKTOP_FILE}" \
         -i "${ICON_FILE}" \
         --plugin qt \
-        --output appdir
+        --output appimage
 )
 
 # AppRun script : linuxdeploy laisse un symlink sans environnement ; les
 # libs Qt/plugins déployés par plugin-qt et les libs bundlées dans usr/lib
 # doivent être résolues via LD_LIBRARY_PATH (SKIP_RPATH=ON côté build).
-cat > "${APPDIR}/AppRun" <<'__APPRUN__'
+# On extrait l'AppImage produite, on remplace l'AppRun, puis on re-empaquette.
+EXTRACT_DIR="${WORK_DIR}/extract"
+rm -rf "${EXTRACT_DIR}"
+mkdir -p "${EXTRACT_DIR}"
+cd "${EXTRACT_DIR}"
+APPIMAGE_EXTRACT_AND_RUN=1 "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage" --appimage-extract > /dev/null
+cat > "${EXTRACT_DIR}/squashfs-root/AppRun" <<'__APPRUN__'
 #!/bin/sh
 APPDIR="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${LD_LIBRARY_PATH}"
-export QT_PLUGIN_PATH="${APPDIR}/usr/plugins${QT_PLUGIN_PATH:+:${QT_PLUGIN_PATH}}"
-export QML2_IMPORT_PATH="${APPDIR}/usr/qml${QML2_IMPORT_PATH:+:${QML2_IMPORT_PATH}}"
+export LD_LIBRARY_PATH="${APPDIR}/usr/lib"
+export QT_PLUGIN_PATH="${APPDIR}/usr/plugins"
+export QML2_IMPORT_PATH="${APPDIR}/usr/qml"
 exec "${APPDIR}/usr/bin/AUDACITY_BIN_NAME" "$@"
 __APPRUN__
-sed -i "s|AUDACITY_BIN_NAME|${BIN_NAME}|g" "${APPDIR}/AppRun"
-chmod +x "${APPDIR}/AppRun"
-
+sed -i "s|AUDACITY_BIN_NAME|${BIN_NAME}|g" "${EXTRACT_DIR}/squashfs-root/AppRun"
+chmod +x "${EXTRACT_DIR}/squashfs-root/AppRun"
+rm -f "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
-    "${APPDIR}" "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
+    "${EXTRACT_DIR}/squashfs-root" "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
 echo "::endgroup::"
 
 echo "::group::9. Audit final (bibliothèques bundlées incluses)"

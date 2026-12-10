@@ -159,23 +159,29 @@ export VERSION="${TAG#Audacity-}"
         --appdir "${APPDIR}" \
         -d "${DESKTOP_FILE}" \
         -i "${ICON_FILE}" \
-        --output appdir
+        --output appimage
 )
 
 # linuxdeploy laisse un AppRun symlink sans LD_LIBRARY_PATH : les modules
 # (mod-flac, mod-opus...) ne trouvent alors pas leurs codecs bundlés dans
-# usr/lib (leur RUNPATH ne couvre que lib/audacity). Un AppRun script qui
-# exporte LD_LIBRARY_PATH rend le chargement hermétique.
-cat > "${APPDIR}/AppRun" <<'__APPRUN__'
+# usr/lib (leur RUNPATH ne couvre que lib/audacity). On extrait l'AppImage,
+# on remplace l'AppRun par un script qui exporte LD_LIBRARY_PATH, puis on
+# re-empaquette avec appimagetool.
+EXTRACT_DIR="${WORK_DIR}/extract"
+rm -rf "${EXTRACT_DIR}"
+mkdir -p "${EXTRACT_DIR}"
+cd "${EXTRACT_DIR}"
+APPIMAGE_EXTRACT_AND_RUN=1 "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage" --appimage-extract > /dev/null
+cat > "${EXTRACT_DIR}/squashfs-root/AppRun" <<'__APPRUN__'
 #!/bin/sh
 APPDIR="$(dirname "$(readlink -f "$0")")"
-export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/audacity:${LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/audacity"
 exec "${APPDIR}/usr/bin/audacity" "$@"
 __APPRUN__
-chmod +x "${APPDIR}/AppRun"
-
+chmod +x "${EXTRACT_DIR}/squashfs-root/AppRun"
+rm -f "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
-    "${APPDIR}" "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
+    "${EXTRACT_DIR}/squashfs-root" "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
 echo "::endgroup::"
 
 echo "::group::9. Audit final (bibliothèques bundlées incluses)"
