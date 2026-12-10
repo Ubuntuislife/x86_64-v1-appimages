@@ -25,11 +25,11 @@ WORK_DIR="/tmp/work"
 APPDIR="${WORK_DIR}/AppDir"
 BUILD_DIR="${WORK_DIR}/build"
 DIST_DIR="${REPO_ROOT}/dist"
+QT_VERSION="6.11.2"
 # aqt sélectionne l'arch linux_gcc_64 (nommage Qt >= 6.11) mais installe
 # toujours dans le dossier gcc_64 (nommage historique du dépôt Qt).
 QT_ARCH="linux_gcc_64"
 QT_DIR="${HOME}/Qt/${QT_VERSION}/gcc_64"
-QT_VERSION="6.11.2"
 
 echo "::group::0. Préparation du runner"
 free_disk_space
