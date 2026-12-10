@@ -6,6 +6,13 @@
 # Usage : ./scripts/verify-v1.sh <chemin/vers/AppDir>
 # Exit 0 : aucun jeu d'instructions interdit détecté.
 # Exit 1 : au moins une instruction interdite détectée (ou erreur).
+#
+# Variable d'environnement VERIFY_V1_DISPATCH_OK : liste de noms de
+# fichiers (séparés par des espaces) dont les instructions SIMD
+# interdites sont signalées en AVERTISSEMENT et non en échec. Réservé
+# aux bibliothèques système Ubuntu compilées pour la baseline x86-64
+# avec dispatch runtime (ifunc) : le code AVX/AES-NI n'est jamais
+# exécuté sur un CPU x86-64-v1 (ex. libmpg123, libgcrypt, libdeflate).
 
 set -euo pipefail
 
@@ -52,9 +59,15 @@ while IFS= read -r -d '' elf; do
         | sed -e 's/<[^>]*>//g' -e 's/#.*$//' \
         | grep -E "^[[:space:]]*[0-9a-f]+:[[:space:]]*([0-9a-f]{2} )+[[:space:]]*\b(${FORBIDDEN})" || true)
     if [ -n "${hits}" ]; then
+        base=$(basename "${elf}")
+        if [ -n "${VERIFY_V1_DISPATCH_OK:-}" ] && printf '%s\n' ${VERIFY_V1_DISPATCH_OK} | grep -qFx "${base}"; then
+            echo "AVERTISSEMENT (dispatch runtime, code mort sur x86-64-v1) : ${base}"
+            continue
+        fi
         failures=$((failures + 1))
         echo "ÉCHEC : ${elf} contient des instructions interdites x86-64-v1 :"
-        echo "${hits}" | head -20
+        # sed lit jusqu'au bout : pas de SIGPIPE sur le pipe avec head
+        printf '%s\n' "${hits}" | sed -n '1,20p'
         echo "..."
     fi
 done < <(find "${APPDIR}" -type f -print0)

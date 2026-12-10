@@ -54,6 +54,17 @@ Avant tout appel à `linuxdeploy` / `appimagetool` :
 3. L'empaquetage n'est autorisé que si `verify-v1.sh` retourne 0.
    Une AppImage qui échoue l'audit ne doit jamais être publiée.
 
+   **Exception documentée (dispatch runtime)** : les bibliothèques
+   système Ubuntu (jammy) sont compilées pour la baseline x86-64 avec
+   dispatch CPU à l'exécution (ifunc). Leur code AVX/AES-NI présent dans
+   le désassemblage n'est jamais exécuté sur un CPU x86-64-v1
+   (ex. `libmpg123.so.0`, `libgcrypt.so.20`, `libdeflate.so.0`). Pour
+   l'audit *post-empaquetage* uniquement, ces bibliothèques peuvent être
+   listées dans `VERIFY_V1_DISPATCH_OK` (elles sont alors signalées en
+   AVERTISSEMENT). L'audit reste strict (échec) pour tout ce que le
+   dépôt compile lui-même, et pour tout binaire dont l'origine n'est pas
+   un paquet système Ubuntu vérifié.
+
 ## 5. Outils d'empaquetage
 
 - Utiliser `setup_appimage_tools()` de `scripts/common-env.sh` pour récupérer
