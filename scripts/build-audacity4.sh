@@ -25,8 +25,10 @@ WORK_DIR="/tmp/work"
 APPDIR="${WORK_DIR}/AppDir"
 BUILD_DIR="${WORK_DIR}/build"
 DIST_DIR="${REPO_ROOT}/dist"
-QT_DIR="${HOME}/Qt/6.11.2/linux_gcc_64"
+# aqt sélectionne l'arch linux_gcc_64 (nommage Qt >= 6.11) mais installe
+# toujours dans le dossier gcc_64 (nommage historique du dépôt Qt).
 QT_ARCH="linux_gcc_64"
+QT_DIR="${HOME}/Qt/${QT_VERSION}/gcc_64"
 QT_VERSION="6.11.2"
 
 echo "::group::0. Préparation du runner"
@@ -82,7 +84,9 @@ python3 -m aqt install-qt linux desktop "${QT_VERSION}" "${QT_ARCH}" \
     -m qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d
 export PATH="${QT_DIR}/bin:${PATH}"
 export CMAKE_PREFIX_PATH="${QT_DIR}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}"
-"${QT_DIR}/bin/qmake6" --version
+QMAKE="${QT_DIR}/bin/qmake6"
+[ -x "${QMAKE}" ] || QMAKE="${QT_DIR}/bin/qmake"
+"${QMAKE}" --version
 df -h / | tail -1
 echo "::endgroup::"
 
@@ -151,7 +155,7 @@ export VERSION="${TAG#Audacity-}"
 (
     cd "${DIST_DIR}" && \
     APPIMAGE_EXTRACT_AND_RUN=1 \
-    QMAKE="${QT_DIR}/bin/qmake6" \
+    QMAKE="${QMAKE}" \
     LD_LIBRARY_PATH="${QT_DIR}/lib:${LD_LIBRARY_PATH:-}" \
     "${LINUXDEPLOY}" \
         --appdir "${APPDIR}" \
@@ -180,6 +184,8 @@ exec "${APPDIR}/usr/bin/AUDACITY_BIN_NAME" "$@"
 __APPRUN__
 sed -i "s|AUDACITY_BIN_NAME|${BIN_NAME}|g" "${EXTRACT_DIR}/squashfs-root/AppRun"
 chmod +x "${EXTRACT_DIR}/squashfs-root/AppRun"
+# linuxdeploy laisse des répertoires en 0700 : appimagetool échoue dessus
+chmod -R a+rX "${EXTRACT_DIR}/squashfs-root"
 rm -f "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
     "${EXTRACT_DIR}/squashfs-root" "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"

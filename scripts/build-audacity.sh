@@ -179,6 +179,8 @@ export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/audacity"
 exec "${APPDIR}/usr/bin/audacity" "$@"
 __APPRUN__
 chmod +x "${EXTRACT_DIR}/squashfs-root/AppRun"
+# linuxdeploy laisse des répertoires en 0700 : appimagetool échoue dessus
+chmod -R a+rX "${EXTRACT_DIR}/squashfs-root"
 rm -f "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
     "${EXTRACT_DIR}/squashfs-root" "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
