@@ -159,8 +159,23 @@ export VERSION="${TAG#Audacity-}"
         --appdir "${APPDIR}" \
         -d "${DESKTOP_FILE}" \
         -i "${ICON_FILE}" \
-        --output appimage
+        --output appdir
 )
+
+# linuxdeploy laisse un AppRun symlink sans LD_LIBRARY_PATH : les modules
+# (mod-flac, mod-opus...) ne trouvent alors pas leurs codecs bundlés dans
+# usr/lib (leur RUNPATH ne couvre que lib/audacity). Un AppRun script qui
+# exporte LD_LIBRARY_PATH rend le chargement hermétique.
+cat > "${APPDIR}/AppRun" <<'__APPRUN__'
+#!/bin/sh
+APPDIR="$(dirname "$(readlink -f "$0")")"
+export LD_LIBRARY_PATH="${APPDIR}/usr/lib:${APPDIR}/usr/lib/audacity:${LD_LIBRARY_PATH}"
+exec "${APPDIR}/usr/bin/audacity" "$@"
+__APPRUN__
+chmod +x "${APPDIR}/AppRun"
+
+APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
+    "${APPDIR}" "${DIST_DIR}/Audacity-${VERSION}-x86_64.AppImage"
 echo "::endgroup::"
 
 echo "::group::9. Audit final (bibliothèques bundlées incluses)"

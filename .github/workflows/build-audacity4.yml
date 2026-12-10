@@ -1,0 +1,29 @@
+name: build-audacity4
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 1er du mois à 06:00 UTC
+    - cron: '0 6 1 * *'
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rendre les scripts exécutables
+        run: chmod +x scripts/*.sh
+
+      - name: Compiler et empaqueter Audacity 4
+        run: ./scripts/build-audacity4.sh
+
+      - name: Publier l'AppImage en artéfact
+        uses: actions/upload-artifact@v4
+        with:
+          name: audacity4-x86-64-v1-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+          retention-days: 30

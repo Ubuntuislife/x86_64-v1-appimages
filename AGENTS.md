@@ -37,6 +37,16 @@ Avant une compilation lourde, appeler `free_disk_space()` (voir
 - **Interdire** les binaires tiers précompilés susceptibles d'être compilés en
   x86-64-v2/v3 : Conan (désactiver si présent), Conda/Mamba, wheels Python v2,
   binaires statiques téléchargés depuis des releases GitHub.
+- **Exception outillée (Qt 6.10+ pour Audacity 4.x)** : le framework muse
+  exige Qt >= 6.10 (`qt_standard_project_setup(REQUIRES 6.10)`), absent
+  d'apt jammy. Qt 6.11.x est alors installé via `aqtinstall` (binaires
+  officiels Qt, compatibles x86-64-v1). Cette exception n'est acceptable
+  que parce que `verify-v1.sh` audite systématiquement les bibliothèques
+  Qt bundlées : si l'audit échoue, basculer sur une compilation de Qt
+  depuis les sources avec les drapeaux v1.
+- Les outils de build (CMake Kitware APT, gcc-13 PPA, aqtinstall) ne sont
+  jamais bundlés dans l'AppImage : leur baseline CPU est sans effet sur
+  le produit final.
 - Si une bibliothèque n'existe pas en paquet système, la compiler depuis les
   sources avec les drapeaux de la section 1, dans le runner, avec `-j2`.
 - Toute dépendance téléchargée doit être auditée avec `scripts/verify-v1.sh`
@@ -74,6 +84,23 @@ Avant tout appel à `linuxdeploy` / `appimagetool` :
   toujours avec `APPIMAGE_EXTRACT_AND_RUN=1` (les AppImage ne se montent pas
   sur les runners).
 - `LD_LIBRARY_PATH` et `PATH` doivent pointer vers les outils extraits.
+- Ne jamais laisser linuxdeploy écrire directement l'AppImage finale :
+  utiliser `--output appdir`, puis écrire un **AppRun script** qui exporte
+  `LD_LIBRARY_PATH` (et `QT_PLUGIN_PATH`/`QML2_IMPORT_PATH` pour Qt) avant
+  `exec` du binaire, puis empaqueter avec `appimagetool`. Un AppRun symlink
+  nu (comportement par défaut de linuxdeploy) ne définit aucun
+  `LD_LIBRARY_PATH` : les modules chargés à l'exécution (dlopen) ne
+  trouvent pas leurs dépendances bundlées dans `usr/lib` (cause des
+  popups « Impossible de charger le module mod-flac/mod-opus »).
+
+## 7. Pipelines Audacity
+
+- `scripts/build-audacity.sh` + `.github/workflows/build-audacity.yml` :
+  dernière stable 3.x (wxWidgets), déps wx/libsndfile compilées localement.
+- `scripts/build-audacity4.sh` + `.github/workflows/build-audacity4.yml` :
+  dernière stable 4.x (Qt 6), mode `app-portable` de la CI officielle,
+  Qt 6.11.2 via aqtinstall (exception ci-dessus), gcc-13 + CMake Kitware.
+
 
 ## 6. Checklist d'une nouvelle recette
 
