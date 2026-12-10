@@ -168,7 +168,7 @@ echo "::group::9. Audit final (bibliothèques bundlées incluses)"
 # contenant du SIMD à dispatch runtime (ifunc) : le code AVX/AES-NI n'est
 # jamais exécuté sur un CPU x86-64-v1. On les exclut explicitement de
 # l'échec (l'audit reste strict pour tout ce que nous compilons).
-VERIFY_V1_DISPATCH_OK="libmpg123.so.0 libgcrypt.so.20 libdeflate.so.0" \
+VERIFY_V1_DISPATCH_OK="libmpg123.so.0 libgcrypt.so.20 libdeflate.so.0 libFLAC.so.8 libsoxr.so.0 libjpeg.so.8" \
     "${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
 echo "::endgroup::"
 

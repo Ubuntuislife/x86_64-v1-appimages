@@ -12,7 +12,8 @@
 # interdites sont signalées en AVERTISSEMENT et non en échec. Réservé
 # aux bibliothèques système Ubuntu compilées pour la baseline x86-64
 # avec dispatch runtime (ifunc) : le code AVX/AES-NI n'est jamais
-# exécuté sur un CPU x86-64-v1 (ex. libmpg123, libgcrypt, libdeflate).
+# exécuté sur un CPU x86-64-v1 (ex. libmpg123, libgcrypt, libdeflate,
+# libFLAC, libsoxr, libjpeg).
 
 set -euo pipefail
 

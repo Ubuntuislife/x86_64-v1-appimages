@@ -61,8 +61,10 @@ Avant tout appel à `linuxdeploy` / `appimagetool` :
    (ex. `libmpg123.so.0`, `libgcrypt.so.20`, `libdeflate.so.0`). Pour
    l'audit *post-empaquetage* uniquement, ces bibliothèques peuvent être
    listées dans `VERIFY_V1_DISPATCH_OK` (elles sont alors signalées en
-   AVERTISSEMENT). L'audit reste strict (échec) pour tout ce que le
-   dépôt compile lui-même, et pour tout binaire dont l'origine n'est pas
+   AVERTISSEMENT). Exemples vérifiés (paquets jammy) : `libmpg123.so.0`,
+   `libgcrypt.so.20`, `libdeflate.so.0`, `libFLAC.so.8` (libflac8),
+   `libsoxr.so.0` (libsoxr0), `libjpeg.so.8` (libjpeg-turbo8). L'audit
+   reste strict (échec) pour tout ce que le dépôt compile lui-même, et pour tout binaire dont l'origine n'est pas
    un paquet système Ubuntu vérifié.
 
 ## 5. Outils d'empaquetage
