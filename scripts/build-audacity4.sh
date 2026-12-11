@@ -134,7 +134,11 @@ cmake --install "${BUILD_DIR}" --strip
 echo "::endgroup::"
 
 echo "::group::7. Audit x86-64-v1 de l'AppDir (obligatoire avant empaquetage)"
-"${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
+# muse_deps bundlé : libFLAC 1.4.x, libopus et libmpg123 contiennent des
+# chemins AVX2/FMA/SSE4.2 activés uniquement par détection CPU runtime
+# (FLAC__cpu_info / opus_select_arch / getcpuflags) : code mort sur v1.
+VERIFY_V1_DISPATCH_OK="libFLAC.so.12.1.0 libopus.so.0.10.1 libmpg123.so" \
+    "${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
 echo "::endgroup::"
 
 echo "::group::8. Empaquetage AppImage avec linuxdeploy (+ plugin Qt)"
@@ -192,7 +196,7 @@ APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
 echo "::endgroup::"
 
 echo "::group::9. Audit final (bibliothèques bundlées incluses)"
-VERIFY_V1_DISPATCH_OK="libmpg123.so.0 libgcrypt.so.20 libdeflate.so.0 libFLAC.so.8 libsoxr.so.0 libjpeg.so.8" \
+VERIFY_V1_DISPATCH_OK="libmpg123.so libmpg123.so.0 libgcrypt.so.20 libdeflate.so.0 libFLAC.so.8 libFLAC.so.12.1.0 libopus.so.0.10.1 libsoxr.so.0 libjpeg.so.8" \
     "${SCRIPT_DIR}/verify-v1.sh" "${APPDIR}"
 echo "::endgroup::"
 

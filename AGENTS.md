@@ -73,9 +73,14 @@ Avant tout appel à `linuxdeploy` / `appimagetool` :
    listées dans `VERIFY_V1_DISPATCH_OK` (elles sont alors signalées en
    AVERTISSEMENT). Exemples vérifiés (paquets jammy) : `libmpg123.so.0`,
    `libgcrypt.so.20`, `libdeflate.so.0`, `libFLAC.so.8` (libflac8),
-   `libsoxr.so.0` (libsoxr0), `libjpeg.so.8` (libjpeg-turbo8). L'audit
+   `libsoxr.so.0` (libsoxr0), `libjpeg.so.8` (libjpeg-turbo8). S'ajoutent
+   les bibliothèques bundlées par `muse_deps` (pipeline Audacity 4.x),
+   upstream avec détection CPU runtime : `libFLAC.so.12.1.0`
+   (`FLAC__cpu_info`), `libopus.so.0.10.1` (RTCD `opus_select_arch`),
+   `libmpg123.so` (`getcpuflags`). L'audit
    reste strict (échec) pour tout ce que le dépôt compile lui-même, et pour tout binaire dont l'origine n'est pas
-   un paquet système Ubuntu vérifié.
+   un paquet système Ubuntu vérifié ou une bibliothèque upstream
+   à dispatch runtime documentée.
 
 ## 5. Outils d'empaquetage
 
