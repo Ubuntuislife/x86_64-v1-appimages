@@ -178,7 +178,12 @@ EXTRACT_DIR="${WORK_DIR}/extract"
 rm -rf "${EXTRACT_DIR}"
 mkdir -p "${EXTRACT_DIR}"
 cd "${EXTRACT_DIR}"
-APPIMAGE_EXTRACT_AND_RUN=1 "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage" --appimage-extract > /dev/null
+# linuxdeploy nomme l'AppImage d'après le desktop file (pas prévisible) :
+# détection dynamique du fichier produit.
+PRODUCED_APPIMAGE="$(find "${DIST_DIR}" -maxdepth 1 -name '*.AppImage' | head -n1)"
+[ -z "${PRODUCED_APPIMAGE}" ] && { echo "ERREUR : AppImage non produite par linuxdeploy"; exit 1; }
+echo "AppImage linuxdeploy : ${PRODUCED_APPIMAGE}"
+APPIMAGE_EXTRACT_AND_RUN=1 "${PRODUCED_APPIMAGE}" --appimage-extract > /dev/null
 cat > "${EXTRACT_DIR}/squashfs-root/AppRun" <<'__APPRUN__'
 #!/bin/sh
 APPDIR="$(dirname "$(readlink -f "$0")")"
@@ -191,7 +196,8 @@ sed -i "s|AUDACITY_BIN_NAME|${BIN_NAME}|g" "${EXTRACT_DIR}/squashfs-root/AppRun"
 chmod +x "${EXTRACT_DIR}/squashfs-root/AppRun"
 # linuxdeploy laisse des répertoires en 0700 : appimagetool échoue dessus
 chmod -R a+rX "${EXTRACT_DIR}/squashfs-root"
-rm -f "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
+# Ne garder que l'AppImage finale (AppRun corrigé) dans dist/
+rm -f "${PRODUCED_APPIMAGE}" "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGETOOL}" \
     "${EXTRACT_DIR}/squashfs-root" "${DIST_DIR}/Audacity4-${VERSION}-x86_64.AppImage"
 echo "::endgroup::"
