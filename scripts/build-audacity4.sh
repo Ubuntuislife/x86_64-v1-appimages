@@ -50,6 +50,7 @@ DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
     libxkbcommon-dev libxrandr2 libxtst-dev libdrm-dev \
     libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
     libxcb-render-util0 libxcb-xinerama0 libxcb-xkb-dev libxcb-shape0 \
+    libxcb-cursor0 \
     libvulkan-dev \
     libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
 echo "::endgroup::"
