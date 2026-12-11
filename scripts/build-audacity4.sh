@@ -160,7 +160,7 @@ export VERSION="${TAG#Audacity-}"
     cd "${DIST_DIR}" && \
     APPIMAGE_EXTRACT_AND_RUN=1 \
     QMAKE="${QMAKE}" \
-    LD_LIBRARY_PATH="${QT_DIR}/lib:${LD_LIBRARY_PATH:-}" \
+    LD_LIBRARY_PATH="${APPDIR}/usr/lib:${QT_DIR}/lib:${LD_LIBRARY_PATH:-}" \
     "${LINUXDEPLOY}" \
         --appdir "${APPDIR}" \
         -d "${DESKTOP_FILE}" \
