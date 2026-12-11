@@ -4,14 +4,17 @@
 # Conforme à AGENTS.md : drapeaux v1, -j2, nettoyage disque, audit
 # verify-v1.sh avant et après empaquetage.
 #
-# Spécificités 4.x (reproduction de la CI officielle audacity/audacity) :
-#   - Qt >= 6.10 requis par le framework muse (qt_standard_project_setup
-#     REQUIRES 6.10) : absent d'apt jammy, installé via aqtinstall (binaires
-#     officiels Qt 6.11.2, compatibles x86-64-v1 — vérifiés par l'audit).
-#   - gcc-13 (PPA ubuntu-toolchain-r) et CMake >= 3.24 (Kitware APT).
+# Spécificités 4.x :
+#   - Qt >= 6.8 requis par le framework muse (find_package(Qt6 6.8 REQUIRED)).
+#   - Les binaires officiels Qt >= 6.7 (aqtinstall) sont x86-64-v2 (POPCNT/
+#     SSE4.2 câblés, cf. audit en échec) : INTERDITS. On utilise le Qt 6.8
+#     système de Debian 13 (trixie), compilé baseline x86-64-v1 par Debian.
+#   - Le script s'exécute DANS un conteneur debian:trixie (cf. workflow) :
+#     root direct (pas de sudo), gcc-14 + CMake 3.31 des dépôts trixie.
 #   - muse_deps compile les dépendances depuis les sources (règle 3).
 #
-# Usage : ./scripts/build-audacity4.sh
+# Usage (hôte) : docker run --rm -v "$PWD":/repo -w /repo debian:trixie \
+#                    bash scripts/build-audacity4.sh
 
 set -euo pipefail
 
@@ -25,70 +28,51 @@ WORK_DIR="/tmp/work"
 APPDIR="${WORK_DIR}/AppDir"
 BUILD_DIR="${WORK_DIR}/build"
 DIST_DIR="${REPO_ROOT}/dist"
-QT_VERSION="6.11.2"
-# aqt sélectionne l'arch linux_gcc_64 (nommage Qt >= 6.11) mais installe
-# toujours dans le dossier gcc_64 (nommage historique du dépôt Qt).
-QT_ARCH="linux_gcc_64"
-QT_DIR="${HOME}/Qt/${QT_VERSION}/gcc_64"
+# Qt 6.8 système Debian 13 (baseline x86-64-v1, cf. règle 3 d'AGENTS.md)
+QT_LIB_DIR="/usr/lib/x86_64-linux-gnu"
+QMAKE="/usr/bin/qmake6"
 
-echo "::group::0. Préparation du runner"
+echo "::group::0. Préparation (conteneur debian:trixie)"
+cat /etc/os-release | head -2
 free_disk_space
 setup_appimage_tools
 rm -rf "${WORK_DIR}"
 mkdir -p "${WORK_DIR}" "${DIST_DIR}"
 echo "::endgroup::"
 
-echo "::group::1. Dépendances système (Ubuntu 22.04, paquets apt uniquement)"
-sudo apt-get update
-DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends \
+echo "::group::1. Dépendances système (Debian 13 trixie, paquets apt uniquement)"
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    ca-certificates \
     build-essential ninja-build git wget curl pkg-config file binutils \
-    python3 python3-pip m4 gettext uuid-dev xkb-data \
+    cmake \
+    python3 m4 gettext uuid-dev xkb-data \
     libasound2-dev libjack-jackd2-dev libpulse-dev libudev-dev \
-    libfontconfig1-dev libfreetype6-dev libgl1-mesa-dev libegl1-mesa-dev \
-    libnss3-dev libsndfile1-dev libssl-dev libcups2 libdbus-1-3 \
+    libfontconfig1-dev libfreetype6-dev libgl-dev libegl1-mesa-dev \
+    libnss3-dev libsndfile1-dev libssl-dev libdbus-1-3 \
     libxcomposite-dev libxcursor-dev libxi-dev libxkbcommon-x11-0 \
     libxkbcommon-dev libxrandr2 libxtst-dev libdrm-dev \
     libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
     libxcb-render-util0 libxcb-xinerama0 libxcb-xkb-dev libxcb-shape0 \
     libxcb-cursor0 \
     libvulkan-dev \
-    libavcodec-dev libavformat-dev libavutil-dev libswscale-dev
+    libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+    qt6-base-dev qt6-base-dev-tools \
+    qt6-declarative-dev qt6-svg-dev qt6-5compat-dev qt6-networkauth-dev \
+    qt6-tools-dev qt6-tools-dev-tools qt6-shadertools-dev
 echo "::endgroup::"
 
-echo "::group::2. Toolchain : gcc-13 (PPA ubuntu-toolchain-r) et CMake >= 3.24 (Kitware)"
-sudo add-apt-repository -y ppa:ubuntu-toolchain-r/test || true
-sudo apt-get update
-if DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends gcc-13 g++-13; then
-    CC=/usr/bin/gcc-13
-    CXX=/usr/bin/g++-13
-else
-    echo "gcc-13 indisponible, repli sur le gcc par défaut de jammy"
-    CC=/usr/bin/gcc
-    CXX=/usr/bin/g++
-fi
+echo "::group::2. Toolchain (trixie : gcc-14 + CMake apt, aucun PPA tiers)"
+CC=/usr/bin/gcc
+CXX=/usr/bin/g++
 echo "CC=${CC}  CXX=${CXX}  ($(${CC} --version | head -1))"
-sudo apt-get install -y --no-install-recommends ca-certificates gnupg
-wget -qO- https://apt.kitware.com/keys/kitware-archive-latest.asc \
-    | gpg --dearmor - | sudo tee /usr/share/keyrings/kitware-archive-keyring.gpg > /dev/null
-echo "deb [signed-by=/usr/share/keyrings/kitware-archive-keyring.gpg] https://apt.kitware.com/ubuntu/ jammy main" \
-    | sudo tee /etc/apt/sources.list.d/kitware.list > /dev/null
-sudo apt-get update
-DEBIAN_FRONTEND=noninteractive sudo apt-get install -y --no-install-recommends cmake
 cmake --version | head -1
 ninja --version
 echo "::endgroup::"
 
-echo "::group::3. Qt ${QT_VERSION} via aqtinstall (binaires officiels, modules requis par muse)"
-python3 -m pip install --user --quiet aqtinstall
-python3 -m aqt install-qt linux desktop "${QT_VERSION}" "${QT_ARCH}" \
-    -O "${HOME}/Qt" \
-    -m qt5compat qtnetworkauth qtshadertools qtwebsockets qtgraphs qtquick3d
-export PATH="${QT_DIR}/bin:${PATH}"
-export CMAKE_PREFIX_PATH="${QT_DIR}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}"
-QMAKE="${QT_DIR}/bin/qmake6"
-[ -x "${QMAKE}" ] || QMAKE="${QT_DIR}/bin/qmake"
+echo "::group::3. Qt 6 système (Debian 13, baseline x86-64-v1)"
 "${QMAKE}" --version
-df -h / | tail -1
+dpkg -s qt6-base-dev | grep '^Version:'
 echo "::endgroup::"
 
 echo "::group::4. Dernière release stable 4.x d'Audacity"
@@ -118,7 +102,6 @@ cmake -S "${WORK_DIR}/audacity" -B "${BUILD_DIR}" -G Ninja \
     -DCMAKE_CXX_FLAGS="${CXXFLAGS}" \
     -DCMAKE_EXE_LINKER_FLAGS="${LDFLAGS}" \
     -DCMAKE_INSTALL_PREFIX="${APPDIR}/usr" \
-    -DCMAKE_PREFIX_PATH="${QT_DIR}${CMAKE_PREFIX_PATH:+:${CMAKE_PREFIX_PATH}}" \
     -DCMAKE_SKIP_RPATH=ON \
     -DAU4_BUILD_MODE=release \
     -DAU4_BUILD_CONFIGURATION=app-portable \
@@ -161,7 +144,7 @@ export VERSION="${TAG#Audacity-}"
     cd "${DIST_DIR}" && \
     APPIMAGE_EXTRACT_AND_RUN=1 \
     QMAKE="${QMAKE}" \
-    LD_LIBRARY_PATH="${APPDIR}/usr/lib:${QT_DIR}/lib:${LD_LIBRARY_PATH:-}" \
+    LD_LIBRARY_PATH="${APPDIR}/usr/lib:${QT_LIB_DIR}:${LD_LIBRARY_PATH:-}" \
     "${LINUXDEPLOY}" \
         --appdir "${APPDIR}" \
         -d "${DESKTOP_FILE}" \

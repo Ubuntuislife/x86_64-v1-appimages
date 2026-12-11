@@ -17,8 +17,19 @@ jobs:
       - name: Rendre les scripts exécutables
         run: chmod +x scripts/*.sh
 
-      - name: Compiler et empaqueter Audacity 4
-        run: ./scripts/build-audacity4.sh
+      - name: Libérer l'espace disque du runner (hôte)
+        run: |
+          source scripts/common-env.sh
+          free_disk_space
+
+      - name: Compiler et empaqueter Audacity 4 (conteneur debian:trixie, Qt 6.8 v1)
+        run: |
+          docker run --rm \
+            -v "$PWD":/repo \
+            -w /repo \
+            -e DEBIAN_FRONTEND=noninteractive \
+            debian:trixie \
+            bash scripts/build-audacity4.sh
 
       - name: Publier l'AppImage en artéfact
         uses: actions/upload-artifact@v4

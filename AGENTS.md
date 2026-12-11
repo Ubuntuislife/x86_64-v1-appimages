@@ -37,16 +37,15 @@ Avant une compilation lourde, appeler `free_disk_space()` (voir
 - **Interdire** les binaires tiers précompilés susceptibles d'être compilés en
   x86-64-v2/v3 : Conan (désactiver si présent), Conda/Mamba, wheels Python v2,
   binaires statiques téléchargés depuis des releases GitHub.
-- **Exception outillée (Qt 6.10+ pour Audacity 4.x)** : le framework muse
-  exige Qt >= 6.10 (`qt_standard_project_setup(REQUIRES 6.10)`), absent
-  d'apt jammy. Qt 6.11.x est alors installé via `aqtinstall` (binaires
-  officiels Qt, compatibles x86-64-v1). Cette exception n'est acceptable
-  que parce que `verify-v1.sh` audite systématiquement les bibliothèques
-  Qt bundlées : si l'audit échoue, basculer sur une compilation de Qt
-  depuis les sources avec les drapeaux v1.
-- Les outils de build (CMake Kitware APT, gcc-13 PPA, aqtinstall) ne sont
-  jamais bundlés dans l'AppImage : leur baseline CPU est sans effet sur
-  le produit final.
+- **Exception outillée (Qt >= 6.8 pour Audacity 4.x)** : le framework muse
+  exige Qt >= 6.8 (`find_package(Qt6 6.8 REQUIRED)`). Les binaires
+  officiels Qt >= 6.7 (aqtinstall) sont compilés x86-64-v2 (POPCNT/SSE4.2
+  câblés, aucun dispatch runtime) et sont donc **INTERDITS** : confirmé
+  par audit (7 libQt6* en échec). Utiliser le Qt 6.8 **système de Debian
+  13 (trixie)**, compilé baseline x86-64-v1 par Debian, dans un conteneur
+  `debian:trixie` (le pipeline entier tourne dedans, cf. règle 7).
+- Les outils de build (gcc, CMake, conteneur) ne sont jamais bundlés dans
+  l'AppImage : leur baseline CPU est sans effet sur le produit final.
 - Si une bibliothèque n'existe pas en paquet système, la compiler depuis les
   sources avec les drapeaux de la section 1, dans le runner, avec `-j2`.
 - Toute dépendance téléchargée doit être auditée avec `scripts/verify-v1.sh`
@@ -103,8 +102,12 @@ Avant tout appel à `linuxdeploy` / `appimagetool` :
 - `scripts/build-audacity.sh` + `.github/workflows/build-audacity.yml` :
   dernière stable 3.x (wxWidgets), déps wx/libsndfile compilées localement.
 - `scripts/build-audacity4.sh` + `.github/workflows/build-audacity4.yml` :
-  dernière stable 4.x (Qt 6), mode `app-portable` de la CI officielle,
-  Qt 6.11.2 via aqtinstall (exception ci-dessus), gcc-13 + CMake Kitware.
+  dernière stable 4.x (Qt 6), mode `app-portable` de la CI officielle.
+  Le job hôte (ubuntu-22.04) nettoie le disque puis exécute tout le
+  pipeline dans un conteneur `debian:trixie` monté sur le dépôt : Qt 6.8
+  système Debian (baseline v1), gcc-14 + CMake des dépôts trixie, root
+  direct (pas de sudo), `dist/` écrit dans le dépôt monté pour l'artéfact.
+  **Interdit** : aqtinstall / binaires Qt officiels (x86-64-v2).
 
 
 ## 6. Checklist d'une nouvelle recette
